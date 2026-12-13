@@ -17,6 +17,65 @@
   --brand-800: #312e81;
   --brand-900: #1e1b4b;
   --theme-hex: #4f46e5;
+
+  /* Surface roles for display modes. Light (default) matches the original
+     hard-coded palette exactly; dark/medium/custom reroute these variables.
+     Components use the `surface-*` utilities so one attribute flip re-skins
+     the whole app. */
+  --surface-page: #f1f5f9;
+  --surface-surface: #ffffff;
+  --surface-surface-alt: #f1f5f9;
+  --surface-surface-inset: #f8fafc;
+  --surface-text: #1e293b;
+  --surface-text-strong: #0f172a;
+  --surface-text-muted: #475569;
+  --surface-text-faint: #94a3b8;
+  --surface-border-soft: #e2e8f0;
+  --surface-header-from: var(--brand-600);
+  --surface-header-to: var(--brand-500);
+  --surface-header-text: #ffffff;
+}
+
+html[data-display-mode='dark'] {
+  --brand-50: rgba(255, 255, 255, 0.06);
+}
+
+@layer utilities {
+  /* Display-mode-aware surface utilities. `!important`-free: they are plain
+     aliases so utilities like hover: still compose naturally. */
+  .surface-page {
+    background-color: var(--surface-page) !important;
+  }
+  .surface-card {
+    background-color: var(--surface-surface) !important;
+  }
+  .surface-alt {
+    background-color: var(--surface-surface-alt) !important;
+  }
+  .surface-inset {
+    background-color: var(--surface-surface-inset) !important;
+  }
+  .text-strong {
+    color: var(--surface-text-strong) !important;
+  }
+  .text-body {
+    color: var(--surface-text) !important;
+  }
+  .text-muted {
+    color: var(--surface-text-muted) !important;
+  }
+  .text-faint {
+    color: var(--surface-text-faint) !important;
+  }
+  .border-soft {
+    border-color: var(--surface-border-soft) !important;
+  }
+  .header-gradient {
+    background-image: linear-gradient(to bottom, var(--surface-header-from), var(--surface-header-to)) !important;
+  }
+  .header-text {
+    color: var(--surface-header-text) !important;
+  }
 }
 
 @layer base {

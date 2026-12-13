@@ -84,7 +84,12 @@ export interface Settings {
   soundEnabled?: boolean; // synthesized SFX + sparkles (per profile)
   inputMode?: InputMode; // preferred question input mode (per profile)
   themeHex?: string; // per-profile accent color, e.g. '#7C3AED' (empty = default)
+  displayMode?: DisplayMode; // per-profile display mode (default 'light')
+  customTier?: 1 | 2 | 3 | 4; // custom mode: which of the 4 hue swatches
 }
+
+/** Display mode for the whole app look; see src/lib/theme.ts. */
+export type DisplayMode = 'light' | 'dark' | 'medium' | 'custom';
 
 /**
  * Published tiered master deck CSV, used when a fresh browser has no saved

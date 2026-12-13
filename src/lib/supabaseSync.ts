@@ -35,6 +35,8 @@ export interface UserProgressRow {
   streak: number | null;
   last_study_date: string | null;
   theme_hex?: string | null;
+  display_mode?: string | null;
+  custom_tier?: number | null;
   updated_at: string | null;
 }
 
@@ -205,6 +207,17 @@ export function normalizeStats(raw: unknown): DailyStat[] {
   return out;
 }
 
+/** Tolerant readers for the display-mode columns (null/unknown -> undefined). */
+export function displayModeFromRow(row: UserProgressRow | null | undefined): Settings['displayMode'] {
+  const v = row?.display_mode;
+  return v === 'light' || v === 'dark' || v === 'medium' || v === 'custom' ? v : undefined;
+}
+
+export function customTierFromRow(row: UserProgressRow | null | undefined): Settings['customTier'] {
+  const n = row?.custom_tier;
+  return n === 1 || n === 2 || n === 3 || n === 4 ? n : undefined;
+}
+
 /** Read the theme hex color saved inside the cloud stats JSON (null if none). */
 export function themeHexFromStats(raw: unknown): string | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
@@ -356,6 +369,8 @@ export async function hydrateFromCloudFirst(profile: ProfileId): Promise<Hydrati
         themeHex: row?.theme_hex || statsThemeHex || settings.themeHex || '',
         // Adopt the cloud's sheet link whenever this device is still on a default.
         sheetsCsvUrl: isDefaultCsvUrl(settings.sheetsCsvUrl) && remoteCsvUrl ? remoteCsvUrl : settings.sheetsCsvUrl,
+        displayMode: displayModeFromRow(row),
+        customTier: customTierFromRow(row),
         lastCloudSyncAt: Date.now(),
         profileId: profile,
       },
@@ -475,6 +490,8 @@ export async function syncProgressWithSupabase(
       lastStudyDate,
       sheetsCsvUrl: sheetsCsvUrl || settings.sheetsCsvUrl,
       themeHex,
+      displayMode: settings.displayMode,
+      customTier: settings.customTier,
       lastCloudSyncAt: Date.now(),
       profileId: profile,
     },
@@ -505,6 +522,8 @@ export async function syncProgressWithSupabase(
     streak,
     last_study_date: lastStudyDate ?? null,
     theme_hex: themeHex || null,
+    display_mode: settings.displayMode ?? null,
+    custom_tier: settings.customTier ?? null,
     updated_at: new Date().toISOString(),
   };
 

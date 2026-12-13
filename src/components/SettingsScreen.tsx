@@ -1,10 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
-import { RefreshCw, Download, Upload, Link2, CheckCircle2, AlertCircle, Clock, Cloud, Users, Palette } from 'lucide-react';
-import type { Card, ProfileId, Settings } from '@/lib/types';
+import { useEffect, useMemo, useState } from 'react';
+import { X, Check, Droplets, Sun, Moon, CloudSun, Wand2, BookOpen } from 'lucide-react';
+import type { Card, DisplayMode, ProfileId, Settings } from '@/lib/types';
 import { saveSettings, exportBackup, importBackup } from '@/lib/db';
 import { syncFromCsv, parseCsv } from '@/lib/sync';
 import { PROFILES } from '@/lib/profile';
-import { DEFAULT_THEME_HEX, isValidHex, normalizeHex } from '@/lib/theme';
+import {
+  DEFAULT_THEME_HEX,
+  DISPLAY_MODES,
+  buildCustomSwatches,
+  isValidHex,
+  normalizeHex,
+  settingsThemeHex,
+  type CustomSwatch,
+} from '@/lib/theme';
 
 interface Props {
   settings: Settings;
@@ -17,6 +25,131 @@ interface Props {
   syncMessage: string | null;
   cloudSyncing?: boolean;
   onCloudSync?: () => void;
+}
+
+/** 4-swatch gradient popup for the Custom display mode. */
+function CustomSwatchPopup({
+  hex,
+  currentTier,
+  onPick,
+  onClose,
+}: {
+  hex: string;
+  currentTier: 1 | 2 | 3 | 4;
+  onPick: (tier: 1 | 2 | 3 | 4) => void;
+  onClose: () => void;
+}) {
+  const swatches = useMemo<CustomSwatch[]>(() => buildCustomSwatches(hex), [hex]);
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4" onClick={onClose}>
+      <div
+        className="w-full max-w-sm bg-white rounded-3xl shadow-2xl p-5 card-enter"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-label="Custom display shade"
+      >
+        <div className="flex items-center justify-between mb-1">
+          <h4 className="font-extrabold text-slate-800 flex items-center gap-2">
+            <Droplets size={17} className="text-brand-500" /> Custom shade
+          </h4>
+          <button onClick={onClose} aria-label="Close" className="p-1.5 rounded-full text-slate-400 active:bg-slate-100">
+            <X size={18} />
+          </button>
+        </div>
+        <p className="text-xs text-slate-500 mb-4 leading-relaxed">
+          Four shades of your theme color, lightest on the left to darkest on the right. Text contrast adjusts
+          automatically — pick the one that feels best.
+        </p>
+        {/* The light-to-dark gradient strip */}
+        <div
+          className="h-2.5 rounded-full mb-4"
+          style={{
+            background: `linear-gradient(to right, ${swatches[0].chip}, ${swatches[1].chip}, ${swatches[2].chip}, ${swatches[3].chip})`,
+          }}
+        />
+        <div className="grid grid-cols-4 gap-2">
+          {swatches.map((sw) => (
+            <button
+              key={sw.tier}
+              onClick={() => onPick(sw.tier)}
+              aria-label={`${sw.label} shade`}
+              className={`rounded-2xl p-2 border-2 flex flex-col items-center gap-1.5 transition-all active:scale-95 ${
+                currentTier === sw.tier ? 'border-brand-500 shadow-md' : 'border-slate-200'
+              }`}
+              style={{ backgroundColor: sw.surface }}
+            >
+              <span
+                className="w-full h-10 rounded-xl flex items-end justify-center pb-1"
+                style={{ background: `linear-gradient(to bottom, ${sw.headerFrom}, ${sw.headerTo})` }}
+              >
+                <span className="w-4/5 h-2 rounded-full" style={{ backgroundColor: sw.page }} />
+              </span>
+              <span className="text-[11px] font-extrabold" style={{ color: sw.text }}>
+                {sw.label}
+              </span>
+              <span
+                className="w-5 h-5 rounded-full flex items-center justify-center"
+                style={{ backgroundColor: sw.accent }}
+              >
+                {currentTier === sw.tier && <Check size={12} strokeWidth={3.5} color={sw.onAccent} />}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Guide modal shown from the "How to Use / Guide" button in Settings. */
+function GuideModal({ onClose }: { onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={onClose}>
+      <div
+        className="w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[85vh] overflow-y-auto"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-label="How to use TinyDeck"
+      >
+        <div className="sticky top-0 bg-white/95 backdrop-blur border-b border-slate-100 px-5 py-4 flex items-center justify-between">
+          <h3 className="font-extrabold text-slate-800">How to Use / Guide</h3>
+          <button onClick={onClose} aria-label="Close guide" className="p-1.5 rounded-full text-slate-400 active:bg-slate-100">
+            <X size={20} />
+          </button>
+        </div>
+        <div className="px-5 py-4 space-y-4 text-sm text-slate-600 leading-relaxed">
+          <section>
+            <h4 className="font-bold text-slate-800 mb-1">1. Load your deck</h4>
+            <p>Paste your published Google Sheets CSV link in “Google Sheets sync” and tap “Sync now”, or import a CSV file. Cards never lose their memory progress when the sheet updates.</p>
+          </section>
+          <section>
+            <h4 className="font-bold text-slate-800 mb-1">2. Study</h4>
+            <p>From Decks, tap “Study” for due cards or pick a deck. Choose Mixed, Multiple Choice, Type-In, or Select-2-of-6. A 5-in-a-row streak triggers sparkles.</p>
+          </section>
+          <section>
+            <h4 className="font-bold text-slate-800 mb-1">3. Learning Path</h4>
+            <p>Open the Path tab to see your roadmap: tiers unlock one after another as you reach 90% accuracy. Branches (like APA and INPEX) merge into a combined comparison node. Each node fills with water as you master it.</p>
+          </section>
+          <section>
+            <h4 className="font-bold text-slate-800 mb-1">4. Profiles</h4>
+            <p>CB and Guest each keep their own progress, XP, streak, theme, and display mode — on this device and in the cloud. Switch profiles from the header or the picker on launch.</p>
+          </section>
+          <section>
+            <h4 className="font-bold text-slate-800 mb-1">5. Display modes</h4>
+            <p>Light, Dark, Medium, or Custom (four shades built from your theme color). Text contrast adjusts automatically; gold/green/orange/red progress colors never change.</p>
+          </section>
+          <section>
+            <h4 className="font-bold text-slate-800 mb-1">6. Offline &amp; cloud</h4>
+            <p>Everything works offline (installable PWA, IndexedDB storage). Whenever you finish an exercise — and at app start or profile switch — progress pushes to Supabase, so any fresh browser or device restores where you left off.</p>
+          </section>
+          <section>
+            <h4 className="font-bold text-slate-800 mb-1">7. Custom packs &amp; stats</h4>
+            <p>Packs group any cards into a named set for focused study. Stats shows daily reviews, accuracy, due forecast, and mastery breakdown.</p>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function SettingsScreen({
@@ -44,6 +177,17 @@ export function SettingsScreen({
   useEffect(() => {
     setThemeHex(settings.themeHex || '');
   }, [settings.themeHex, activeProfile]);
+
+  const [showSwatches, setShowSwatches] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
+
+  const displayMode: DisplayMode = settings.displayMode ?? 'light';
+  const customTier = settings.customTier ?? 1;
+
+  async function saveDisplay(mode: DisplayMode, tier: 1 | 2 | 3 | 4 = customTier) {
+    await saveSettings({ ...settings, displayMode: mode, customTier: tier }, activeProfile);
+    onRefresh();
+  }
 
   async function saveThemeHex(value: string) {
     const trimmed = value.trim();
@@ -112,6 +256,13 @@ export function SettingsScreen({
   const lastSync = settings.lastSyncAt ? new Date(settings.lastSyncAt).toLocaleString() : 'never';
   const lastCloudSync = settings.lastCloudSyncAt ? new Date(settings.lastCloudSyncAt).toLocaleString() : 'never';
 
+  const MODE_ICONS: Record<DisplayMode, typeof Sun> = {
+    light: Sun,
+    dark: Moon,
+    medium: CloudSun,
+    custom: Wand2,
+  };
+
   return (
     <div className="space-y-4 pb-6">
       <h2 className="text-xl font-extrabold text-slate-800 pt-2">Settings</h2>
@@ -142,6 +293,66 @@ export function SettingsScreen({
         </div>
       </div>
 
+      {/* Display mode */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+        <h3 className="font-bold text-sm text-slate-700 flex items-center gap-2">
+          <Palette size={16} className="text-brand-500" /> Display mode
+        </h3>
+        <p className="text-xs text-slate-500 leading-relaxed">
+          Applies to the whole app for “{activeProfile}” and syncs to the cloud. Text contrast adjusts automatically;
+          gold, green, orange, and red progress colors never change.
+        </p>
+        <div className="grid grid-cols-2 gap-2">
+          {DISPLAY_MODES.map((m) => {
+            const Icon = MODE_ICONS[m.id];
+            const selected = displayMode === m.id || (m.id === 'custom' && displayMode === 'custom');
+            return (
+              <button
+                key={m.id}
+                onClick={() => {
+                  if (m.id === 'custom') {
+                    setShowSwatches(true);
+                    if (displayMode !== 'custom') void saveDisplay('custom');
+                  } else {
+                    void saveDisplay(m.id);
+                  }
+                }}
+                aria-pressed={selected}
+                className={`flex items-start gap-2 rounded-2xl border-2 p-3 text-left transition-all active:scale-[0.98] ${
+                  displayMode === m.id ? 'border-brand-500 bg-brand-50 shadow-sm' : 'border-slate-200 bg-white'
+                }`}
+              >
+                <Icon size={18} className={displayMode === m.id ? 'text-brand-600 mt-0.5' : 'text-slate-400 mt-0.5'} />
+                <span className="min-w-0">
+                  <span className={`block text-sm font-bold ${displayMode === m.id ? 'text-brand-700' : 'text-slate-700'}`}>
+                    {m.label}
+                  </span>
+                  <span className="block text-[10px] text-slate-400 leading-snug">{m.hint}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        {displayMode === 'custom' && (
+          <button
+            onClick={() => setShowSwatches(true)}
+            className="w-full text-xs font-bold text-brand-600 underline underline-offset-2 py-1"
+          >
+            Open shade picker (currently shade {customTier})
+          </button>
+        )}
+      </div>
+
+      {/* How to use / Guide */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-4">
+        <button
+          onClick={() => setShowGuide(true)}
+          className="w-full flex items-center justify-center gap-2 bg-brand-50 active:bg-brand-100 text-brand-700 font-bold rounded-xl py-3 text-sm transition-colors"
+        >
+          <BookOpen size={16} /> How to Use / Guide
+        </button>
+      </div>
+
       {/* Supabase cloud sync */}
       <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
         <h3 className="font-bold text-sm text-slate-700 flex items-center gap-2">
@@ -149,7 +360,8 @@ export function SettingsScreen({
         </h3>
         <p className="text-xs text-slate-500 leading-relaxed">
           Progress for “{activeProfile}” syncs with Supabase and merges non-destructively — your progress is never
-          wiped. Offline or without a connection, everything keeps working from local storage.
+          wiped. Progress also auto-saves to the cloud after every exercise. Offline or without a connection,
+          everything keeps working from local storage.
         </p>
         <button
           onClick={onCloudSync}
@@ -344,13 +556,27 @@ export function SettingsScreen({
       <div className="bg-white rounded-2xl border border-slate-200 p-4">
         <h3 className="font-bold text-sm text-slate-700 mb-2">Sheet format</h3>
         <code className="block text-[11px] bg-slate-50 rounded-lg p-3 text-slate-600 leading-relaxed overflow-x-auto">
-          id,deck,tags,front_text,front_image,back_text,back_image,hint
+          id,deck,tags,front_text,front_image,back_text,back_image,hint,difficulty
         </code>
         <p className="text-xs text-slate-500 mt-2">
           Image columns accept a URL, a raw &lt;svg&gt;...&lt;/svg&gt; string, or can be left empty. Multiple tags are
-          separated by semicolons.
+          separated by semicolons. <span className="font-semibold">difficulty</span> (1, 2, 3…) sets the card&apos;s
+          tier on the Learning Path.
         </p>
       </div>
+
+      {showSwatches && (
+        <CustomSwatchPopup
+          hex={themeHex && isValidHex(themeHex) ? normalizeHex(themeHex) : settingsThemeHex(settings) || DEFAULT_THEME_HEX}
+          currentTier={customTier}
+          onPick={(tier) => {
+            void saveDisplay('custom', tier);
+            setShowSwatches(false);
+          }}
+          onClose={() => setShowSwatches(false)}
+        />
+      )}
+      {showGuide && <GuideModal onClose={() => setShowGuide(false)} />}
     </div>
   );
 }
